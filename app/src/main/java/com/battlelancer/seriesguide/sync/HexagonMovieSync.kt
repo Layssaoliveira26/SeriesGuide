@@ -7,7 +7,6 @@ import android.content.ContentProviderOperation
 import android.content.ContentValues
 import android.content.Context
 import android.content.OperationApplicationException
-import android.text.TextUtils
 import com.battlelancer.seriesguide.backend.HexagonTools
 import com.battlelancer.seriesguide.backend.settings.HexagonSettings
 import com.battlelancer.seriesguide.movies.tools.MovieTools
@@ -59,20 +58,18 @@ internal class HexagonMovieSync(
         // Store new last sync time before downloading to not miss any changes for the next sync
         val newLastSyncTime = System.currentTimeMillis()
 
-        var movies: List<Movie>?
-        var hasMoreMovies = true
-        var cursor: String? = null
+        val cursor = HexagonCursor()
         var updatedCount = 0
         var removedCount = 0
 
-        while (hasMoreMovies) {
+        while (cursor.hasMore) {
             // abort if connection is lost
             if (!AndroidUtils.isNetworkConnected(context)) {
                 Timber.e("download: no network connection")
                 return false
             }
 
-            try {
+            val response = executeHexagonRequest("get movies", onFailure = { return false }) {
                 // get service each time to check if auth was removed
                 val moviesService = hexagonTools.moviesService ?: return false
 
@@ -80,32 +77,18 @@ internal class HexagonMovieSync(
                 if (hasMergedMovies && lastSyncTime != null) {
                     request.updatedSince = lastSyncTime
                 }
-                if (!TextUtils.isEmpty(cursor)) {
-                    request.cursor = cursor
-                }
+                cursor.applyTo { request.cursor = it }
 
-                val response = request.execute()
-                if (response == null) {
-                    // nothing more to do
-                    Timber.d("download: response was null, done here")
-                    break
-                }
-
-                movies = response.movies
-
-                if (response.cursor != null) {
-                    cursor = response.cursor
-                } else {
-                    hasMoreMovies = false
-                }
-            } catch (e: IOException) {
-                Errors.logAndReportHexagon("get movies", e)
-                return false
-            } catch (e: IllegalArgumentException) {
-                // Note: JSON parser may throw IllegalArgumentException.
-                Errors.logAndReportHexagon("get movies", e)
-                return false
+                request.execute()
             }
+            if (response == null) {
+                // nothing more to do
+                Timber.d("download: response was null, done here")
+                break
+            }
+
+            val movies: List<Movie>? = response.movies
+            cursor.update(response.cursor)
 
             if (movies == null || movies.isEmpty()) {
                 // nothing more to do

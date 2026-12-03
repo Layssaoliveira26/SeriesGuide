@@ -6,6 +6,7 @@ package com.battlelancer.seriesguide.traktapi
 import android.content.Context
 import com.battlelancer.seriesguide.R
 import com.battlelancer.seriesguide.util.Errors
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import com.uwetrottmann.trakt5.TraktV2
 import com.uwetrottmann.trakt5.entities.Comment
 import com.uwetrottmann.trakt5.entities.Episode
@@ -134,7 +135,7 @@ class TraktComments(
         }
 
         val errorMessage = errorMessageOrNull
-            ?: context.getString(R.string.api_error_generic, context.getString(R.string.trakt))
+            ?: ServiceErrorMessages.generic(context, R.string.trakt)
         // In all other cases fail with error message
         EventBus.getDefault()
             .post(TraktTask.TraktActionCompleteEvent(TraktAction.COMMENT, false, errorMessage))

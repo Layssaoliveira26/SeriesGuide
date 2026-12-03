@@ -51,10 +51,9 @@ class HexagonListsSync(
             Timber.e("download: failed to get list IDs from database")
             return false
         }
-        var lists: List<SgList>?
         var cursor: String? = null
         do {
-            try {
+            val response = executeHexagonRequest("get lists", onFailure = { return false }) {
                 // get service each time to check if auth was removed
                 val listsService = hexagonTools.listsService
                     ?: return false // no longer signed in
@@ -67,22 +66,15 @@ class HexagonListsSync(
                     request.cursor = cursor
                 }
 
-                val response = request.execute()
-                if (response == null) {
-                    Timber.d("download: failed, response is null.")
-                    break
-                }
-
-                cursor = response.cursor
-                lists = response.lists
-            } catch (e: IOException) {
-                Errors.logAndReportHexagon("get lists", e)
-                return false
-            } catch (e: IllegalArgumentException) {
-                // Note: JSON parser may throw IllegalArgumentException.
-                Errors.logAndReportHexagon("get lists", e)
-                return false
+                request.execute()
             }
+            if (response == null) {
+                Timber.d("download: failed, response is null.")
+                break
+            }
+
+            cursor = response.cursor
+            val lists: List<SgList>? = response.lists
 
             if (lists.isNullOrEmpty()) {
                 break // empty response, assume we are done
@@ -213,7 +205,7 @@ class HexagonListsSync(
         val hexagonListIds = ArrayList<String>(localListIds.size)
         var cursor: String? = null
         do {
-            try {
+            val response = executeHexagonRequest("get list ids", onFailure = { return false }) {
                 // get service each time to check if auth was removed
                 val listsService = hexagonTools.listsService
                     ?: return false // no longer signed in
@@ -223,27 +215,20 @@ class HexagonListsSync(
                     request.cursor = cursor
                 }
 
-                val response = request.execute()
-                if (response == null) {
-                    Timber.d("pruneRemovedLists: failed, response is null.")
-                    return false
-                }
-
-                val listIds = response.listIds
-                if (listIds == null || listIds.isEmpty()) {
-                    break // empty response, assume we got all ids
-                }
-                hexagonListIds.addAll(listIds)
-
-                cursor = response.cursor
-            } catch (e: IOException) {
-                Errors.logAndReportHexagon("get list ids", e)
-                return false
-            } catch (e: IllegalArgumentException) {
-                // Note: JSON parser may throw IllegalArgumentException.
-                Errors.logAndReportHexagon("get list ids", e)
+                request.execute()
+            }
+            if (response == null) {
+                Timber.d("pruneRemovedLists: failed, response is null.")
                 return false
             }
+
+            val listIds = response.listIds
+            if (listIds == null || listIds.isEmpty()) {
+                break // empty response, assume we got all ids
+            }
+            hexagonListIds.addAll(listIds)
+
+            cursor = response.cursor
         } while (!TextUtils.isEmpty(cursor)) // fetch next batch
 
         if (hexagonListIds.size <= 1) {

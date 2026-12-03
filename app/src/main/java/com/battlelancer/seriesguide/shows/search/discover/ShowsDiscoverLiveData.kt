@@ -9,7 +9,7 @@ import androidx.lifecycle.LiveData
 import com.battlelancer.seriesguide.R
 import com.battlelancer.seriesguide.SgApp
 import com.battlelancer.seriesguide.tmdbapi.TmdbTools2
-import com.uwetrottmann.androidutils.AndroidUtils
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -110,11 +110,7 @@ class ShowsDiscoverLiveData(
 
     private fun buildResultFailure(): Result {
         // only check for network here to allow hitting the response cache
-        val emptyText = if (AndroidUtils.isNetworkConnected(context)) {
-            context.getString(R.string.api_error_generic, context.getString(R.string.tmdb))
-        } else {
-            context.getString(R.string.offline)
-        }
+        val emptyText = ServiceErrorMessages.genericOrOffline(context, R.string.tmdb)
         return Result(emptyList(), emptyText, false)
     }
 

@@ -13,6 +13,7 @@ import com.battlelancer.seriesguide.traktapi.TraktTools4.TraktErrorResponse
 import com.battlelancer.seriesguide.traktapi.TraktTools4.TraktNonNullResponse
 import com.battlelancer.seriesguide.ui.BaseMessageActivity.ServiceActiveEvent
 import com.battlelancer.seriesguide.ui.BaseMessageActivity.ServiceCompletedEvent
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import com.battlelancer.seriesguide.util.TaskManager
 import com.uwetrottmann.androidutils.AndroidUtils
 import kotlinx.coroutines.Dispatchers
@@ -122,16 +123,10 @@ abstract class BaseActionTask(context: Context) {
                 ERROR_NETWORK -> context.getString(R.string.offline)
                 ERROR_DATABASE -> context.getString(R.string.database_error)
                 ERROR_TRAKT_AUTH -> context.getString(R.string.trakt_error_credentials)
-                ERROR_TRAKT_API_CLIENT -> context.getString(
-                    R.string.api_error_generic,
-                    context.getString(R.string.trakt)
-                )
+                ERROR_TRAKT_API_CLIENT -> ServiceErrorMessages.generic(context, R.string.trakt)
 
                 ERROR_TRAKT_API_NOT_FOUND -> context.getString(R.string.trakt_error_not_exists)
-                ERROR_HEXAGON_API -> context.getString(
-                    R.string.api_error_generic,
-                    context.getString(R.string.hexagon)
-                )
+                ERROR_HEXAGON_API -> ServiceErrorMessages.generic(context, R.string.hexagon)
 
                 ERROR_TRAKT_ACCOUNT_LIMIT_EXCEEDED -> context.getString(R.string.trakt_error_limit_exceeded_add)
                 ERROR_TRAKT_ACCOUNT_LOCKED -> context.getString(R.string.trakt_error_account_locked)

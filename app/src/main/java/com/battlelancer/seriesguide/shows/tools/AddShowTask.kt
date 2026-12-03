@@ -19,6 +19,7 @@ import com.battlelancer.seriesguide.traktapi.TraktTools4
 import com.battlelancer.seriesguide.traktapi.TraktTools4.TraktErrorResponse.IsUnauthorized
 import com.battlelancer.seriesguide.traktapi.TraktTools4.TraktNonNullResponse.Success
 import com.battlelancer.seriesguide.util.Errors
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import com.uwetrottmann.androidutils.AndroidUtils
 import com.uwetrottmann.trakt5.entities.BaseShow
 import org.greenrobot.eventbus.EventBus
@@ -252,7 +253,7 @@ class AddShowTask(
 
             PROGRESS_ERROR_TMDB -> OnShowAddedEvent.failedDetails(
                 context, showTmdbId, showTitle,
-                context.getString(R.string.api_error_generic, context.getString(R.string.tmdb))
+                ServiceErrorMessages.generic(context, R.string.tmdb)
             )
 
             PROGRESS_ERROR_DOES_NOT_EXIST -> OnShowAddedEvent.failedDetails(
@@ -262,10 +263,7 @@ class AddShowTask(
 
             PROGRESS_ERROR_HEXAGON -> OnShowAddedEvent.failedDetails(
                 context, showTmdbId, showTitle,
-                context.getString(
-                    R.string.api_error_generic,
-                    context.getString(R.string.hexagon)
-                )
+                ServiceErrorMessages.generic(context, R.string.hexagon)
             )
 
             PROGRESS_ERROR_DATA -> OnShowAddedEvent.failedDetails(
@@ -275,7 +273,7 @@ class AddShowTask(
             RESULT_OFFLINE -> OnShowAddedEvent.aborted(context.getString(R.string.offline))
 
             RESULT_TRAKT_API_ERROR -> OnShowAddedEvent.aborted(
-                context.getString(R.string.api_error_generic, context.getString(R.string.trakt))
+                ServiceErrorMessages.generic(context, R.string.trakt)
             )
 
             RESULT_TRAKT_AUTH_ERROR -> OnShowAddedEvent.aborted(

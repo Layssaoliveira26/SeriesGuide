@@ -18,7 +18,7 @@ import com.battlelancer.seriesguide.movies.MoviesSettings
 import com.battlelancer.seriesguide.movies.UiMovie
 import com.battlelancer.seriesguide.movies.UiMovieBuilder
 import com.battlelancer.seriesguide.util.Errors
-import com.uwetrottmann.androidutils.AndroidUtils
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import retrofit2.awaitResponse
@@ -73,11 +73,7 @@ class SimilarMoviesViewModel(
 
     private fun postFailedResult() {
         val context = getApplication<Application>()
-        val message = if (AndroidUtils.isNetworkConnected(context)) {
-            context.getString(R.string.api_error_generic, context.getString(R.string.tmdb))
-        } else {
-            context.getString(R.string.offline)
-        }
+        val message = ServiceErrorMessages.genericOrOffline(context, R.string.tmdb)
         resultLiveData.postValue(Result(message, null))
     }
 

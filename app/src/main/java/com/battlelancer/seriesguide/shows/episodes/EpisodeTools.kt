@@ -37,6 +37,22 @@ object EpisodeTools {
         }
     }
 
+    /**
+     * Returns the plays of an episode with [currentPlays] after setting its flag to
+     * [episodeFlags]: skipping keeps the plays, watching adds a play and setting not watched
+     * removes all plays.
+     *
+     * @throws IllegalArgumentException if [episodeFlags] is not a valid flag.
+     */
+    fun getPlaysAfterFlagChange(episodeFlags: Int, currentPlays: Int): Int {
+        return when (episodeFlags) {
+            EpisodeFlags.SKIPPED -> currentPlays
+            EpisodeFlags.WATCHED -> currentPlays + 1
+            EpisodeFlags.UNWATCHED -> 0
+            else -> throw IllegalArgumentException("Flag value not supported")
+        }
+    }
+
     fun episodeWatched(context: Context, episodeId: Long, episodeFlags: Int) {
         validateFlags(episodeFlags)
         FlagJobExecutor.execute(

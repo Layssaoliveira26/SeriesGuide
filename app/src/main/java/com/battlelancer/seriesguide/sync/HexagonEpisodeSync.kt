@@ -4,7 +4,6 @@
 package com.battlelancer.seriesguide.sync
 
 import android.content.Context
-import android.text.TextUtils
 import com.battlelancer.seriesguide.backend.HexagonTools
 import com.battlelancer.seriesguide.backend.settings.HexagonSettings
 import com.battlelancer.seriesguide.shows.database.SgEpisode2CollectedUpdateByNumber
@@ -37,44 +36,31 @@ class HexagonEpisodeSync(
         val lastSyncTime = DateTime(HexagonSettings.getLastEpisodesSyncTime(context))
         Timber.d("downloadChangedFlags: since %s", lastSyncTime)
 
-        var episodes: List<SgCloudEpisode>?
-        var cursor: String? = null
-        var hasMoreEpisodes = true
+        val cursor = HexagonCursor()
         val showIdsToLastWatched: MutableMap<Long, ShowLastWatchedInfo> = HashMap()
-        while (hasMoreEpisodes) {
-            try {
+        while (cursor.hasMore) {
+            val response = executeHexagonRequest(
+                "get updated episodes",
+                onFailure = { return false }
+            ) {
                 // get service each time to check if auth was removed
                 val episodesService = hexagonTools.episodesService
                     ?: return false
 
                 val request = episodesService.sgEpisodes
                     .setUpdatedSince(lastSyncTime) // use default server limit
-                if (!TextUtils.isEmpty(cursor)) {
-                    request.setCursor(cursor)
-                }
+                cursor.applyTo { request.setCursor(it) }
 
-                val response = request.execute()
-                if (response == null) {
-                    Timber.d("downloadChangedFlags: response was null, nothing more to do")
-                    break
-                }
-
-                episodes = response.episodes
-
-                // check for more items
-                if (response.cursor != null) {
-                    cursor = response.cursor
-                } else {
-                    hasMoreEpisodes = false
-                }
-            } catch (e: IOException) {
-                logAndReportHexagon("get updated episodes", e)
-                return false
-            } catch (e: IllegalArgumentException) {
-                // Note: JSON parser may throw IllegalArgumentException.
-                logAndReportHexagon("get updated episodes", e)
-                return false
+                request.execute()
             }
+            if (response == null) {
+                Timber.d("downloadChangedFlags: response was null, nothing more to do")
+                break
+            }
+
+            val episodes: List<SgCloudEpisode>? = response.episodes
+            // check for more items
+            cursor.update(response.cursor)
 
             if (episodes.isNullOrEmpty()) {
                 break
@@ -168,20 +154,21 @@ class HexagonEpisodeSync(
     }
 
     private fun downloadFlagsByTmdbId(showId: Long, showTmdbId: Int): DownloadFlagsResult {
-        var episodes: List<SgCloudEpisode>?
         var onFirstPage = true
-        var hasMoreEpisodes = true
-        var cursor: String? = null
+        val cursor = HexagonCursor()
 
         var lastWatchedMs: Long? = null
-        while (hasMoreEpisodes) {
+        while (cursor.hasMore) {
             // abort if connection is lost
             if (!AndroidUtils.isNetworkConnected(context)) {
                 Timber.e("downloadFlags: no network connection")
                 return DownloadFlagsResult.FAILED
             }
 
-            try {
+            val response = executeHexagonRequest(
+                "get episodes of show",
+                onFailure = { return DownloadFlagsResult.FAILED }
+            ) {
                 // get service each time to check if auth was removed
                 val episodesService = hexagonTools.episodesService
                     ?: return DownloadFlagsResult.FAILED
@@ -189,31 +176,17 @@ class HexagonEpisodeSync(
                 // build request
                 val request = episodesService.sgEpisodes
                     .setShowTmdbId(showTmdbId) // use default server limit
-                if (!TextUtils.isEmpty(cursor)) {
-                    request.setCursor(cursor)
-                }
+                cursor.applyTo { request.setCursor(it) }
 
                 // execute request
                 // If empty server should send status 200 and empty list, so no body is a failure
-                val response = request.execute()
+                request.execute()
                     ?: return DownloadFlagsResult.FAILED
-
-                episodes = response.episodes
-
-                // check for more items
-                if (response.cursor != null) {
-                    cursor = response.cursor
-                } else {
-                    hasMoreEpisodes = false
-                }
-            } catch (e: IOException) {
-                logAndReportHexagon("get episodes of show", e)
-                return DownloadFlagsResult.FAILED
-            } catch (e: IllegalArgumentException) {
-                // Note: JSON parser may throw IllegalArgumentException.
-                logAndReportHexagon("get episodes of show", e)
-                return DownloadFlagsResult.FAILED
             }
+
+            val episodes: List<SgCloudEpisode>? = response.episodes
+            // check for more items
+            cursor.update(response.cursor)
 
             if (episodes.isNullOrEmpty()) {
                 if (onFirstPage) {
@@ -236,19 +209,20 @@ class HexagonEpisodeSync(
     }
 
     private fun downloadFlagsByTvdbId(showId: Long, showTvdbId: Int): DownloadFlagsResult {
-        var legacyEpisodes: List<Episode>?
-        var hasMoreEpisodes = true
-        var cursor: String? = null
+        val cursor = HexagonCursor()
 
         var lastWatchedMs: Long? = null
-        while (hasMoreEpisodes) {
+        while (cursor.hasMore) {
             // abort if connection is lost
             if (!AndroidUtils.isNetworkConnected(context)) {
                 Timber.e("downloadFlags: no network connection")
                 return DownloadFlagsResult.FAILED
             }
 
-            try {
+            val response = executeHexagonRequest(
+                "get episodes of show",
+                onFailure = { return DownloadFlagsResult.FAILED }
+            ) {
                 // get service each time to check if auth was removed
                 val episodesService = hexagonTools.episodesService
                     ?: return DownloadFlagsResult.FAILED
@@ -256,31 +230,17 @@ class HexagonEpisodeSync(
                 // build request
                 val request = episodesService.get()
                     .setShowTvdbId(showTvdbId) // use default server limit
-                if (!TextUtils.isEmpty(cursor)) {
-                    request.setCursor(cursor)
-                }
+                cursor.applyTo { request.setCursor(it) }
 
                 // execute request
                 // If empty server should send status 200 and empty list, so no body is a failure
-                val response = request.execute()
+                request.execute()
                     ?: return DownloadFlagsResult.FAILED
-
-                legacyEpisodes = response.episodes
-
-                // check for more items
-                if (response.cursor != null) {
-                    cursor = response.cursor
-                } else {
-                    hasMoreEpisodes = false
-                }
-            } catch (e: IOException) {
-                logAndReportHexagon("get episodes of show", e)
-                return DownloadFlagsResult.FAILED
-            } catch (e: IllegalArgumentException) {
-                // Note: JSON parser may throw IllegalArgumentException.
-                logAndReportHexagon("get episodes of show", e)
-                return DownloadFlagsResult.FAILED
             }
+
+            val legacyEpisodes: List<Episode>? = response.episodes
+            // check for more items
+            cursor.update(response.cursor)
 
             if (legacyEpisodes.isNullOrEmpty()) {
                 break // no (more) updates to apply

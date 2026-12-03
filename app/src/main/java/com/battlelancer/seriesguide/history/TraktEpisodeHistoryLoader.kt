@@ -7,10 +7,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.battlelancer.seriesguide.R
 import com.battlelancer.seriesguide.SgApp
-import com.battlelancer.seriesguide.traktapi.SgTrakt
-import com.battlelancer.seriesguide.traktapi.TraktCredentials
-import com.battlelancer.seriesguide.util.Errors
-import com.uwetrottmann.androidutils.AndroidUtils
+import com.battlelancer.seriesguide.traktapi.TraktUserHistory
 import com.uwetrottmann.androidutils.GenericSimpleLoader
 import com.uwetrottmann.trakt5.entities.HistoryEntry
 import com.uwetrottmann.trakt5.entities.UserSlug
@@ -32,46 +29,25 @@ open class TraktEpisodeHistoryLoader(context: Context) :
     )
 
     override fun loadInBackground(): Result {
-        if (!TraktCredentials.get(context).hasCredentials()) {
-            return buildResultFailure(R.string.trakt_error_credentials)
+        val history = when (val result = TraktUserHistory.load(context, action) { buildCall() }) {
+            is TraktUserHistory.Result.Success -> result.entries
+            is TraktUserHistory.Result.Failure -> {
+                return Result(emptyText = result.getMessage(context))
+            }
         }
 
-        var history: List<HistoryEntry?>? = null
-        try {
-            val response = buildCall().execute()
-            if (response.isSuccessful) {
-                history = response.body()
-            } else {
-                if (SgTrakt.isUnauthorized(context, response)) {
-                    return buildResultFailure(R.string.trakt_error_credentials)
+        val calendar = Calendar.getInstance()
+        return Result(
+            history.mapNotNull { entry ->
+                entry?.watched_at?.let {
+                    HistoryItem(
+                        calculateHeaderTime(calendar, it.toInstant().toEpochMilli()),
+                        entry
+                    )
                 }
-                Errors.logAndReport(action, response)
-            }
-        } catch (e: Exception) {
-            Errors.logAndReport(action, e)
-            return if (AndroidUtils.isNetworkConnected(context)) {
-                buildResultFailure()
-            } else {
-                buildResultFailure(R.string.offline)
-            }
-        }
-
-        return if (history == null) {
-            buildResultFailure()
-        } else {
-            val calendar = Calendar.getInstance()
-            Result(
-                history.mapNotNull { entry ->
-                    entry?.watched_at?.let {
-                        HistoryItem(
-                            calculateHeaderTime(calendar, it.toInstant().toEpochMilli()),
-                            entry
-                        )
-                    }
-                },
-                context.getString(emptyText)
-            )
-        }
+            },
+            context.getString(emptyText)
+        )
     }
 
     open val action: String
@@ -105,21 +81,6 @@ open class TraktEpisodeHistoryLoader(context: Context) :
         calendar.set(Calendar.SECOND, 0)
         calendar.set(Calendar.MILLISECOND, 1)
         return calendar.timeInMillis
-    }
-
-    private fun buildResultFailure(): Result {
-        return Result(
-            emptyText = context.getString(
-                R.string.api_error_generic,
-                context.getString(R.string.trakt)
-            )
-        )
-    }
-
-    private fun buildResultFailure(@StringRes emptyTextResId: Int): Result {
-        return Result(
-            emptyText = context.getString(emptyTextResId)
-        )
     }
 
     companion object {

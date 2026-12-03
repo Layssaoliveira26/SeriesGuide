@@ -11,7 +11,7 @@ import com.battlelancer.seriesguide.SgApp
 import com.battlelancer.seriesguide.provider.SgRoomDatabase
 import com.battlelancer.seriesguide.traktapi.SgTrakt
 import com.battlelancer.seriesguide.util.Errors
-import com.uwetrottmann.androidutils.AndroidUtils
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import com.uwetrottmann.androidutils.GenericSimpleLoader
 import com.uwetrottmann.trakt5.entities.Comment
 import com.uwetrottmann.trakt5.enums.Extended
@@ -142,14 +142,7 @@ class TraktCommentsLoader(context: Context, private val args: Bundle) :
     }
 
     private fun buildResultFailureWithOfflineCheck(): Result {
-        val emptyText: String = if (AndroidUtils.isNetworkConnected(context)) {
-            context.getString(
-                R.string.api_error_generic,
-                context.getString(R.string.trakt)
-            )
-        } else {
-            context.getString(R.string.offline)
-        }
+        val emptyText: String = ServiceErrorMessages.genericOrOffline(context, R.string.trakt)
         return Result(null, emptyText)
     }
 

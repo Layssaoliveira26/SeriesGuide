@@ -7,22 +7,20 @@ import android.content.Context
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import com.battlelancer.seriesguide.R
+import com.battlelancer.seriesguide.tmdbapi.TmdbDates
 import com.battlelancer.seriesguide.util.Errors
-import com.uwetrottmann.androidutils.AndroidUtils
+import com.battlelancer.seriesguide.util.ForwardPaging
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import com.uwetrottmann.tmdb2.Tmdb
 import com.uwetrottmann.tmdb2.entities.BaseMovie
 import com.uwetrottmann.tmdb2.entities.DiscoverFilter
 import com.uwetrottmann.tmdb2.entities.DiscoverFilter.Separator.AND
 import com.uwetrottmann.tmdb2.entities.DiscoverFilter.Separator.OR
 import com.uwetrottmann.tmdb2.entities.MovieResultsPage
-import com.uwetrottmann.tmdb2.entities.TmdbDate
 import com.uwetrottmann.tmdb2.enumerations.ReleaseType
 import com.uwetrottmann.tmdb2.enumerations.SortBy
 import retrofit2.Call
 import retrofit2.awaitResponse
-import java.io.IOException
-import java.util.Calendar
-import java.util.Date
 
 /**
  * Loads movies from TMDb in pages.
@@ -49,30 +47,6 @@ class TmdbMoviesDataSource(
         val totalCount: Int = -1
     )
 
-    private val dateNow: TmdbDate
-        get() = TmdbDate(Date())
-
-    private val dateOneMonthAgo: TmdbDate
-        get() {
-            val calendar = Calendar.getInstance()
-            calendar.add(Calendar.DAY_OF_MONTH, -30)
-            return TmdbDate(calendar.time)
-        }
-
-    private val dateTomorrow: TmdbDate
-        get() {
-            val calendar = Calendar.getInstance()
-            calendar.add(Calendar.DAY_OF_MONTH, 1)
-            return TmdbDate(calendar.time)
-        }
-
-    private val dateInOneMonth: TmdbDate
-        get() {
-            val calendar = Calendar.getInstance()
-            calendar.add(Calendar.DAY_OF_MONTH, 30)
-            return TmdbDate(calendar.time)
-        }
-
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, BaseMovie> {
         val pageNumber = params.key ?: 1
 
@@ -98,7 +72,7 @@ class TmdbMoviesDataSource(
                 )
         } else {
             // Only searching, but no query, yet
-            return buildResultEmpty()
+            return ForwardPaging.emptyPage()
         }
 
         val response = try {
@@ -106,11 +80,7 @@ class TmdbMoviesDataSource(
         } catch (e: Exception) {
             Errors.logAndReport(action, e)
             // Not checking for connection until here to allow hitting the response cache.
-            return if (AndroidUtils.isNetworkConnected(context)) {
-                buildResultGenericFailure()
-            } else {
-                buildResultOffline()
-            }
+            return ForwardPaging.error(ServiceErrorMessages.genericOrOffline(context, R.string.tmdb))
         }
 
         // Check for failures or broken body.
@@ -133,13 +103,9 @@ class TmdbMoviesDataSource(
         val movies = body.results?.filterNotNull()
 
         return if (movies.isNullOrEmpty()) {
-            buildResultEmpty()
+            ForwardPaging.emptyPage()
         } else {
-            LoadResult.Page(
-                data = movies,
-                prevKey = null, // Only paging forward.
-                nextKey = pageNumber + 1
-            )
+            ForwardPaging.page(movies, pageNumber)
         }
     }
 
@@ -178,16 +144,16 @@ class TmdbMoviesDataSource(
                 action = "get movie digital releases"
                 builder
                     .with_release_type(DiscoverFilter(AND, ReleaseType.DIGITAL))
-                    .release_date_lte(dateNow)
-                    .release_date_gte(dateOneMonthAgo)
+                    .release_date_lte(TmdbDates.now())
+                    .release_date_gte(TmdbDates.daysFromNow(-30))
             }
 
             MoviesDiscoverLink.DISC -> {
                 action = "get movie disc releases"
                 builder
                     .with_release_type(DiscoverFilter(AND, ReleaseType.PHYSICAL))
-                    .release_date_lte(dateNow)
-                    .release_date_gte(dateOneMonthAgo)
+                    .release_date_lte(TmdbDates.now())
+                    .release_date_gte(TmdbDates.daysFromNow(-30))
             }
 
             MoviesDiscoverLink.IN_THEATERS -> {
@@ -196,8 +162,8 @@ class TmdbMoviesDataSource(
                     .with_release_type(
                         DiscoverFilter(OR, ReleaseType.THEATRICAL, ReleaseType.THEATRICAL_LIMITED)
                     )
-                    .release_date_lte(dateNow)
-                    .release_date_gte(dateOneMonthAgo)
+                    .release_date_lte(TmdbDates.now())
+                    .release_date_gte(TmdbDates.daysFromNow(-30))
             }
 
             MoviesDiscoverLink.UPCOMING -> {
@@ -206,38 +172,18 @@ class TmdbMoviesDataSource(
                     .with_release_type(
                         DiscoverFilter(OR, ReleaseType.THEATRICAL, ReleaseType.THEATRICAL_LIMITED)
                     )
-                    .release_date_gte(dateTomorrow)
-                    .release_date_lte(dateInOneMonth)
+                    .release_date_gte(TmdbDates.daysFromNow(1))
+                    .release_date_lte(TmdbDates.daysFromNow(30))
             }
         }
         return Pair(action, builder.build())
     }
 
-    private fun buildResultEmpty() = LoadResult.Page<Int, BaseMovie>(
-        data = emptyList(),
-        prevKey = null,
-        nextKey = null
-    )
+    private fun buildResultGenericFailure(): LoadResult.Error<Int, BaseMovie> =
+        ForwardPaging.error(ServiceErrorMessages.generic(context, R.string.tmdb))
 
-    private fun buildResultGenericFailure(): LoadResult.Error<Int, BaseMovie> {
-        val message =
-            context.getString(R.string.api_error_generic, context.getString(R.string.tmdb))
-        return LoadResult.Error(IOException(message))
-    }
-
-    private fun buildResultOffline(): LoadResult.Error<Int, BaseMovie> {
-        val message = context.getString(R.string.offline)
-        return LoadResult.Error(IOException(message))
-    }
-
-    override fun getRefreshKey(state: PagingState<Int, BaseMovie>): Int? {
-        // Always start loading at the previous page.
-        // As refresh is currently only triggered by swipe-to-refresh will always be the first
-        // page (prevKey == null).
-        return state.anchorPosition?.let { anchorPosition ->
-            state.closestPageToPosition(anchorPosition)?.prevKey
-        }
-    }
+    override fun getRefreshKey(state: PagingState<Int, BaseMovie>): Int? =
+        ForwardPaging.refreshKey(state)
 
     companion object {
         fun supportsWatchProviderFilter(link: MoviesDiscoverLink?): Boolean =

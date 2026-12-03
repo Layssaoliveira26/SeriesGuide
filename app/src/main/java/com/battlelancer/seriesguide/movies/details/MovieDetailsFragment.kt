@@ -53,6 +53,7 @@ import com.battlelancer.seriesguide.util.LanguageTools
 import com.battlelancer.seriesguide.util.Metacritic
 import com.battlelancer.seriesguide.util.RatingsTools.initialize
 import com.battlelancer.seriesguide.util.RatingsTools.setLink
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import com.battlelancer.seriesguide.util.ServiceUtils
 import com.battlelancer.seriesguide.util.ShareUtils
 import com.battlelancer.seriesguide.util.TextTools
@@ -63,7 +64,6 @@ import com.battlelancer.seriesguide.util.copyTextToClipboardOnLongClick
 import com.battlelancer.seriesguide.util.startActivityWithAnimation
 import com.squareup.picasso.Callback
 import com.squareup.picasso.Picasso
-import com.uwetrottmann.androidutils.AndroidUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -245,11 +245,7 @@ class MovieDetailsFragment : Fragment(), MovieActionsContract {
                     MovieLoader.Result.Error -> {
                         // if there is no local data and loading from network failed
                         binding.textViewMovieDescription.text =
-                            if (AndroidUtils.isNetworkConnected(requireContext())) {
-                                getString(R.string.api_error_generic, getString(R.string.tmdb))
-                            } else {
-                                getString(R.string.offline)
-                            }
+                            ServiceErrorMessages.genericOrOffline(requireContext(), R.string.tmdb)
                         binding.progressBar.isGone = true
                     }
 

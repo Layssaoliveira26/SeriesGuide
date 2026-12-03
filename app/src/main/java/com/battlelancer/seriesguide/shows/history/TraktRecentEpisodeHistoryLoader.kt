@@ -5,18 +5,14 @@ package com.battlelancer.seriesguide.shows.history
 
 import android.content.Context
 import android.text.format.DateUtils
-import androidx.annotation.StringRes
 import com.battlelancer.seriesguide.R
 import com.battlelancer.seriesguide.SgApp
 import com.battlelancer.seriesguide.provider.SgRoomDatabase
-import com.battlelancer.seriesguide.traktapi.SgTrakt
-import com.battlelancer.seriesguide.traktapi.TraktCredentials
-import com.battlelancer.seriesguide.util.Errors
+import com.battlelancer.seriesguide.traktapi.TraktUserHistory
 import com.battlelancer.seriesguide.util.ImageTools
 import com.battlelancer.seriesguide.util.LanguageTools
 import com.battlelancer.seriesguide.util.TextTools
 import com.battlelancer.seriesguide.util.TimeTools
-import com.uwetrottmann.androidutils.AndroidUtils
 import com.uwetrottmann.androidutils.GenericSimpleLoader
 import com.uwetrottmann.trakt5.entities.HistoryEntry
 import com.uwetrottmann.trakt5.entities.UserSlug
@@ -35,33 +31,14 @@ open class TraktRecentEpisodeHistoryLoader(context: Context) :
     )
 
     override fun loadInBackground(): Result {
-        if (!TraktCredentials.get(context).hasCredentials()) {
-            return buildResultFailure(R.string.trakt_error_credentials)
-        }
-
-        var history: List<HistoryEntry>? = null
-        try {
-            val response = buildCall().execute()
-            if (response.isSuccessful) {
-                history = response.body()
-            } else {
-                if (SgTrakt.isUnauthorized(context, response)) {
-                    return buildResultFailure(R.string.trakt_error_credentials)
-                }
-                Errors.logAndReport(action, response)
-            }
-        } catch (e: Exception) {
-            Errors.logAndReport(action, e)
-            return if (AndroidUtils.isNetworkConnected(context)) {
-                buildResultFailure()
-            } else {
-                buildResultFailure(R.string.offline)
+        val history = when (val result = TraktUserHistory.load(context, action) { buildCall() }) {
+            is TraktUserHistory.Result.Success -> result.entries
+            is TraktUserHistory.Result.Failure -> {
+                return Result(null, result.getMessage(context))
             }
         }
 
-        if (history == null) {
-            return buildResultFailure()
-        } else if (history.isEmpty()) {
+        if (history.isEmpty()) {
             return Result(null) // no history available (yet)
         }
 
@@ -152,17 +129,6 @@ open class TraktRecentEpisodeHistoryLoader(context: Context) :
             UserSlug.ME, HistoryType.EPISODES, 1, MAX_HISTORY_SIZE,
             null, null, null
         )
-    }
-
-    private fun buildResultFailure(): Result {
-        return Result(
-            null,
-            context.getString(R.string.api_error_generic, context.getString(R.string.trakt))
-        )
-    }
-
-    private fun buildResultFailure(@StringRes emptyTextResId: Int): Result {
-        return Result(null, context.getString(emptyTextResId))
     }
 
     companion object {

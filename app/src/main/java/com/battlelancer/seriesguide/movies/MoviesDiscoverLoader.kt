@@ -6,15 +6,13 @@ package com.battlelancer.seriesguide.movies
 import android.content.Context
 import com.battlelancer.seriesguide.R
 import com.battlelancer.seriesguide.SgApp
+import com.battlelancer.seriesguide.tmdbapi.TmdbDates
 import com.battlelancer.seriesguide.util.Errors
-import com.uwetrottmann.androidutils.AndroidUtils
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import com.uwetrottmann.androidutils.GenericSimpleLoader
 import com.uwetrottmann.tmdb2.Tmdb
 import com.uwetrottmann.tmdb2.entities.DiscoverFilter
-import com.uwetrottmann.tmdb2.entities.TmdbDate
 import com.uwetrottmann.tmdb2.enumerations.ReleaseType
-import java.util.Calendar
-import java.util.Date
 
 /**
  * Loads a list of movies from TMDb.
@@ -34,16 +32,6 @@ class MoviesDiscoverLoader(context: Context) :
     private val tmdb: Tmdb = SgApp.getServicesComponent(context).tmdb()
     private val uiMovieBuilder = UiMovieBuilder(context)
 
-    private val dateNow: TmdbDate
-        get() = TmdbDate(Date())
-
-    private val dateOneMonthAgo: TmdbDate
-        get() {
-            val calendar = Calendar.getInstance()
-            calendar.add(Calendar.DAY_OF_MONTH, -30)
-            return TmdbDate(calendar.time)
-        }
-
     override fun loadInBackground(): Result {
         val languageCode = MoviesSettings.getMoviesLanguage(context)
         val regionCode = MoviesSettings.getMoviesRegion(context)
@@ -56,8 +44,8 @@ class MoviesDiscoverLoader(context: Context) :
                     ReleaseType.THEATRICAL, ReleaseType.THEATRICAL_LIMITED
                 )
             )
-            .release_date_lte(dateNow)
-            .release_date_gte(dateOneMonthAgo)
+            .release_date_lte(TmdbDates.now())
+            .release_date_gte(TmdbDates.daysFromNow(-30))
             .language(languageCode)
             .region(regionCode)
             .build()
@@ -67,11 +55,7 @@ class MoviesDiscoverLoader(context: Context) :
         } catch (e: Exception) {
             Errors.logAndReport(action, e)
             // Not checking for connection until here to allow hitting the response cache.
-            return if (AndroidUtils.isNetworkConnected(context)) {
-                buildErrorResult()
-            } else {
-                Result(null, context.getString(R.string.offline))
-            }
+            return Result(null, ServiceErrorMessages.genericOrOffline(context, R.string.tmdb))
         }
 
         return if (response.isSuccessful) {
@@ -90,6 +74,6 @@ class MoviesDiscoverLoader(context: Context) :
     }
 
     private fun buildErrorResult(): Result = Result(
-        null, context.getString(R.string.api_error_generic, context.getString(R.string.tmdb))
+        null, ServiceErrorMessages.generic(context, R.string.tmdb)
     )
 }

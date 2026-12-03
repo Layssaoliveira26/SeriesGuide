@@ -81,11 +81,6 @@ class SeasonWatchedJob(seasonId: Long, episodeFlags: Int) :
      * Note: this should mirror the planned database changes in [BaseEpisodesJob.applyDatabaseChanges].
      */
     override fun getPlaysForNetworkJob(plays: Int): Int {
-        return when (flagValue) {
-            EpisodeFlags.SKIPPED -> plays
-            EpisodeFlags.WATCHED -> plays + 1
-            EpisodeFlags.UNWATCHED -> 0
-            else -> throw IllegalArgumentException("Flag value not supported")
-        }
+        return EpisodeTools.getPlaysAfterFlagChange(flagValue, plays)
     }
 }

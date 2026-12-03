@@ -16,8 +16,8 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.battlelancer.seriesguide.R
 import com.battlelancer.seriesguide.ui.widgets.EmptyView
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import com.battlelancer.seriesguide.util.ThemeUtils
-import com.uwetrottmann.androidutils.AndroidUtils
 
 /**
  * A fragment loading and showing a list of cast or crew members.
@@ -187,16 +187,9 @@ class PeopleFragment : Fragment() {
 
     private fun setEmptyMessage() {
         // display error message if we are offline
-        if (!AndroidUtils.isNetworkConnected(requireContext())) {
-            emptyView.setMessage(R.string.offline)
-        } else {
-            emptyView.setMessage(
-                requireContext().getString(
-                    R.string.api_error_generic,
-                    requireContext().getString(R.string.tmdb)
-                )
-            )
-        }
+        emptyView.setMessage(
+            ServiceErrorMessages.genericOrOffline(requireContext(), R.string.tmdb)
+        )
         emptyView.setContentVisibility(View.VISIBLE)
     }
 

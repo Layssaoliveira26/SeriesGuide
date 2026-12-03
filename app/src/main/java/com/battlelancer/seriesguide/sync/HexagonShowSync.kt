@@ -87,17 +87,15 @@ class HexagonShowSync @Inject constructor(
         hasMergedShows: Boolean,
         lastSyncTime: DateTime
     ): Boolean {
-        var cursor: String? = null
-        var hasMoreShows = true
-        while (hasMoreShows) {
+        val cursor = HexagonCursor()
+        while (cursor.hasMore) {
             // abort if connection is lost
             if (!AndroidUtils.isNetworkConnected(context)) {
                 Timber.e("download: no network connection")
                 return false
             }
 
-            var shows: List<SgCloudShow>?
-            try {
+            val response = executeHexagonRequest("get shows", onFailure = { return false }) {
                 // get service each time to check if auth was removed
                 val showsService = hexagonTools.showsService ?: return false
                 val request = showsService.sgShows // use default server limit
@@ -105,31 +103,18 @@ class HexagonShowSync @Inject constructor(
                     // only get changed shows (otherwise returns all)
                     request.updatedSince = lastSyncTime
                 }
-                if (!cursor.isNullOrEmpty()) {
-                    request.cursor = cursor
-                }
-                val response = request.execute()
-                if (response == null) {
-                    // If empty API sends status 200 and empty list, so no body is a failure.
-                    Timber.e("download: response was null")
-                    return false
-                }
-                shows = response.shows
-
-                // check for more items
-                if (response.cursor != null) {
-                    cursor = response.cursor
-                } else {
-                    hasMoreShows = false
-                }
-            } catch (e: IOException) {
-                logAndReportHexagon("get shows", e)
-                return false
-            } catch (e: IllegalArgumentException) {
-                // Note: JSON parser may throw IllegalArgumentException.
-                logAndReportHexagon("get shows", e)
+                cursor.applyTo { request.cursor = it }
+                request.execute()
+            }
+            if (response == null) {
+                // If empty API sends status 200 and empty list, so no body is a failure.
+                Timber.e("download: response was null")
                 return false
             }
+            val shows: List<SgCloudShow>? = response.shows
+            // check for more items
+            cursor.update(response.cursor)
+
             if (shows.isNullOrEmpty()) {
                 // nothing to do here
                 break
@@ -157,45 +142,30 @@ class HexagonShowSync @Inject constructor(
         toAdd: HashMap<Int, AddShowTask.Show>,
         tmdbIdsToShowIds: Map<Int, Long>
     ): Boolean {
-        var cursor: String? = null
-        var hasMoreShows = true
-        while (hasMoreShows) {
+        val cursor = HexagonCursor()
+        while (cursor.hasMore) {
             // abort if connection is lost
             if (!AndroidUtils.isNetworkConnected(context)) {
                 Timber.e("download: no network connection")
                 return false
             }
 
-            var legacyShows: List<Show>?
-            try {
+            val response = executeHexagonRequest("get legacy shows", onFailure = { return false }) {
                 // get service each time to check if auth was removed
                 val showsService = hexagonTools.showsService ?: return false
                 val request = showsService.get() // use default server limit
-                if (!cursor.isNullOrEmpty()) {
-                    request.cursor = cursor
-                }
-                val response = request.execute()
-                if (response == null) {
-                    // If empty API sends status 200 and empty list, so no body is a failure.
-                    Timber.e("download: response was null")
-                    return false
-                }
-                legacyShows = response.shows
-
-                // check for more items
-                if (response.cursor != null) {
-                    cursor = response.cursor
-                } else {
-                    hasMoreShows = false
-                }
-            } catch (e: IOException) {
-                logAndReportHexagon("get legacy shows", e)
-                return false
-            } catch (e: IllegalArgumentException) {
-                // Note: JSON parser may throw IllegalArgumentException.
-                logAndReportHexagon("get legacy shows", e)
+                cursor.applyTo { request.cursor = it }
+                request.execute()
+            }
+            if (response == null) {
+                // If empty API sends status 200 and empty list, so no body is a failure.
+                Timber.e("download: response was null")
                 return false
             }
+            val legacyShows: List<Show>? = response.shows
+            // check for more items
+            cursor.update(response.cursor)
+
             if (legacyShows == null || legacyShows.isEmpty()) {
                 // nothing to do here
                 break

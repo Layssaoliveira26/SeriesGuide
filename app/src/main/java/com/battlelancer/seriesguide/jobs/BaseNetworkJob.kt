@@ -9,6 +9,7 @@ import com.battlelancer.seriesguide.R
 import com.battlelancer.seriesguide.jobs.episodes.JobAction
 import com.battlelancer.seriesguide.traktapi.SgTrakt
 import com.battlelancer.seriesguide.util.Errors
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.andThen
@@ -41,10 +42,7 @@ abstract class BaseNetworkJob(
             }
             ERROR_HEXAGON_AUTH -> {
                 // TODO ut better error message if auth is missing, or drop?
-                error = context.getString(
-                    R.string.api_error_generic,
-                    context.getString(R.string.hexagon)
-                )
+                error = ServiceErrorMessages.generic(context, R.string.hexagon)
                 removeJob = false
             }
             ERROR_TRAKT_AUTH -> {
@@ -52,17 +50,11 @@ abstract class BaseNetworkJob(
                 removeJob = false
             }
             ERROR_HEXAGON_CLIENT -> {
-                error = context.getString(
-                    R.string.api_error_generic,
-                    context.getString(R.string.hexagon)
-                )
+                error = ServiceErrorMessages.generic(context, R.string.hexagon)
                 removeJob = true
             }
             ERROR_TRAKT_CLIENT -> {
-                error = context.getString(
-                    R.string.api_error_generic,
-                    context.getString(R.string.trakt)
-                )
+                error = ServiceErrorMessages.generic(context, R.string.trakt)
                 removeJob = true
             }
             ERROR_TRAKT_NOT_FOUND -> {

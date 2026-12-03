@@ -9,7 +9,7 @@ import com.battlelancer.seriesguide.R
 import com.battlelancer.seriesguide.shows.ShowsSettings
 import com.battlelancer.seriesguide.traktapi.TraktTools4
 import com.battlelancer.seriesguide.traktapi.TraktTools4.TraktNonNullResponse.Success
-import com.uwetrottmann.androidutils.AndroidUtils
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import com.uwetrottmann.androidutils.GenericSimpleLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -60,11 +60,9 @@ class TraktAddLoader(
 
             else -> {
                 // Wait to check for network until here to allow hitting the response cache
-                return if (AndroidUtils.isNetworkConnected(context)) {
-                    buildResultGenericFailure()
-                } else {
-                    buildResultFailure(R.string.offline)
-                }
+                return buildResultFailure(
+                    ServiceErrorMessages.genericOrOffline(context, R.string.trakt)
+                )
             }
         }
 
@@ -84,14 +82,8 @@ class TraktAddLoader(
         return Result(results, context, R.string.add_empty)
     }
 
-    private fun buildResultGenericFailure(): Result {
-        return Result(
-            LinkedList(),
-            context.getString(
-                R.string.api_error_generic,
-                context.getString(R.string.trakt)
-            )
-        )
+    private fun buildResultFailure(errorMessage: String): Result {
+        return Result(LinkedList(), errorMessage)
     }
 
     private fun buildResultFailure(@StringRes errorResId: Int): Result {

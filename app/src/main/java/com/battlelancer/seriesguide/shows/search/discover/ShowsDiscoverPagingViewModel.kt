@@ -20,6 +20,7 @@ import com.battlelancer.seriesguide.provider.SgRoomDatabase
 import com.battlelancer.seriesguide.shows.ShowsSettings
 import com.battlelancer.seriesguide.streaming.SgWatchProvider
 import com.battlelancer.seriesguide.streaming.StreamingSearch
+import com.battlelancer.seriesguide.tmdbapi.TmdbTools2
 import com.battlelancer.seriesguide.ui.dialogs.YearPickerDialogFragment
 import com.battlelancer.seriesguide.ui.dialogs.toActualYear
 import com.uwetrottmann.tmdb2.Tmdb
@@ -106,27 +107,41 @@ class ShowsDiscoverPagingViewModel(
     ): BaseShowResultsDataSource {
         when (link) {
             DiscoverShowsLink.POPULAR -> {
-                return ShowsPopularDataSource(
+                return DiscoverShowsDataSource(
                     getApplication(),
                     tmdb,
                     languageCode,
-                    firstReleaseYear,
-                    originalLanguageCode,
-                    watchProviderIds,
-                    watchRegion
-                )
+                    action = "load popular shows"
+                ) { pageTmdb, language, page ->
+                    TmdbTools2().getPopularShows(
+                        pageTmdb,
+                        language,
+                        page,
+                        firstReleaseYear,
+                        originalLanguageCode,
+                        watchProviderIds,
+                        watchRegion
+                    )
+                }
             }
 
             DiscoverShowsLink.NEW_EPISODES -> {
-                return ShowsNewEpisodesDataSource(
+                return DiscoverShowsDataSource(
                     getApplication(),
                     tmdb,
                     languageCode,
-                    firstReleaseYear,
-                    originalLanguageCode,
-                    watchProviderIds,
-                    watchRegion
-                )
+                    action = "get shows w new episodes"
+                ) { pageTmdb, language, page ->
+                    TmdbTools2().getShowsWithNewEpisodes(
+                        pageTmdb,
+                        language,
+                        page,
+                        firstReleaseYear,
+                        originalLanguageCode,
+                        watchProviderIds,
+                        watchRegion
+                    )
+                }
             }
 
             else -> {

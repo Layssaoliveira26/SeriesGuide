@@ -16,7 +16,6 @@ import com.uwetrottmann.tmdb2.entities.Collection
 import com.uwetrottmann.tmdb2.entities.DiscoverFilter
 import com.uwetrottmann.tmdb2.entities.DiscoverFilter.Separator.OR
 import com.uwetrottmann.tmdb2.entities.Person
-import com.uwetrottmann.tmdb2.entities.TmdbDate
 import com.uwetrottmann.tmdb2.entities.TvShowResultsPage
 import com.uwetrottmann.tmdb2.entities.Videos
 import com.uwetrottmann.tmdb2.entities.WatchProviders
@@ -30,8 +29,6 @@ import retrofit2.Call
 import retrofit2.awaitResponse
 import retrofit2.create
 import timber.log.Timber
-import java.util.Calendar
-import java.util.Date
 import com.battlelancer.seriesguide.people.Person as SgPerson
 
 class TmdbTools2 {
@@ -91,16 +88,6 @@ class TmdbTools2 {
         return builder
     }
 
-    private val dateNow: TmdbDate
-        get() = TmdbDate(Date())
-
-    private val dateOneWeekAgo: TmdbDate
-        get() {
-            val calendar = Calendar.getInstance()
-            calendar.add(Calendar.DAY_OF_MONTH, -7)
-            return TmdbDate(calendar.time)
-        }
-
     /**
      * Returns null if network call fails.
      */
@@ -122,8 +109,8 @@ class TmdbTools2 {
             watchProviderIds,
             watchRegion
         )
-            .air_date_lte(dateNow)
-            .air_date_gte(dateOneWeekAgo)
+            .air_date_lte(TmdbDates.now())
+            .air_date_gte(TmdbDates.daysFromNow(-7))
         return builder.build()
             .awaitResponse("get shows w new episodes")
     }
@@ -147,17 +134,7 @@ class TmdbTools2 {
             watchRegion
         )
             .sort_by(SortBy.POPULARITY_DESC)
-        if (firstReleaseYear != null) {
-            builder.first_air_date_year(firstReleaseYear)
-        }
-        if (originalLanguage != null) {
-            builder.with_original_language(originalLanguage)
-        }
-        if (!watchProviderIds.isNullOrEmpty() && watchRegion != null) {
-            builder
-                .with_watch_providers(DiscoverFilter(OR, *watchProviderIds.toTypedArray()))
-                .watch_region(watchRegion)
-        }
+        // Note: filters are already applied by discoverTvBuilder.
         return builder.build()
             .awaitResponse("load popular shows")
     }

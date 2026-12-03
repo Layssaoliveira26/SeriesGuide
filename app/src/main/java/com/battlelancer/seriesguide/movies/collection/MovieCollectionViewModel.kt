@@ -17,7 +17,7 @@ import com.battlelancer.seriesguide.movies.MoviesSettings
 import com.battlelancer.seriesguide.movies.UiMovie
 import com.battlelancer.seriesguide.movies.UiMovieBuilder
 import com.battlelancer.seriesguide.tmdbapi.TmdbTools2
-import com.uwetrottmann.androidutils.AndroidUtils
+import com.battlelancer.seriesguide.util.ServiceErrorMessages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -51,14 +51,7 @@ class MovieCollectionViewModel(
                 MoviesSettings.getMoviesLanguage(application)
             )
             if (collection == null) {
-                val message = if (AndroidUtils.isNetworkConnected(application)) {
-                    application.getString(
-                        R.string.api_error_generic,
-                        application.getString(R.string.tmdb)
-                    )
-                } else {
-                    application.getString(R.string.offline)
-                }
+                val message = ServiceErrorMessages.genericOrOffline(application, R.string.tmdb)
                 emit(MoviesListUiState.Error(message))
             } else {
                 val parts = collection.parts ?: mutableListOf()
